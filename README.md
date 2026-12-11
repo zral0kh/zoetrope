@@ -130,3 +130,7 @@ A package that turns pages into pictures via html.frame cannot make a `<video>` 
 
 `overlay` is `(tag, attrs, children)`: the element as `html.elem` takes it, with the `track` elements as `children` where there are captions (none otherwise). Where a file is in the page, its `attrs.src` is `"asset:"` and a key, and `get-assets` gives `(key, mime, base64)` for it. A viewer plays the first file of a list, and may leave the captions out. `respect-motion` is in the description too, for the viewer to honour.
 
+
+## License
+
+zoetrope is MIT licensed ([LICENSE](LICENSE)). The wasm plugin is built from Rust crates that bring their own permissive licenses, among them the MIT/Apache H.264 decoder `rust_h264`. Their notices are in [THIRD-PARTY-LICENSES](THIRD-PARTY-LICENSES).
