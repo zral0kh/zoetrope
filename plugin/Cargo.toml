@@ -1,0 +1,22 @@
+[package]
+name = "zoetrope-plugin"
+version = "0.1.0"
+edition = "2021"
+description = "The functions of zoetrope that Typst cannot do itself: base64 and a still of a video"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+base64 = "0.23"
+mp4 = "0.14"
+png = "0.18"
+rust_h264 = { version = "0.6.1", default-features = false }
+wasm-minimal-protocol = "0.1"
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = true
+codegen-units = 1
+panic = "abort"
