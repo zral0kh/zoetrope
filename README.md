@@ -16,8 +16,8 @@ In Typst's HTML export (`typst compile --features html --format html`) these are
 
 The kind comes from the extension: video (mp4, m4v, webm, ogv, mov), image (gif, apng, webp, avif) and audio (mp3, m4a, aac, ogg, oga, opus, wav, flac). Specifying `kind: "video"`, `"image"`, `"audio"` is also possible.
 
-Continue reading or take a look at the examples: [Typst Source](examples/media.typ), [HTML](examples/media.html), [PDF](examples/media.pdf).
-The HTML document has embedded content but also media on the side at `"examples/media"`.
+Continue reading or take a look at the examples: [Typst Source](https://github.com/zral0kh/zoetrope/blob/v0.1.0/examples/media.typ), [HTML](https://github.com/zral0kh/zoetrope/blob/v0.1.0/examples/media.html), [PDF](https://github.com/zral0kh/zoetrope/blob/v0.1.0/examples/media.pdf).
+The HTML document has embedded content but also media on the side at [`examples/media`](https://github.com/zral0kh/zoetrope/tree/v0.1.0/examples/media).
 
 ## How the file is included
 
