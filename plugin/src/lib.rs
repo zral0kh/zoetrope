@@ -14,14 +14,18 @@ initiate_protocol!();
 #[wasm_func]
 pub fn base64(data: &[u8]) -> Result<Vec<u8>, String> {
     use base64::Engine;
-    Ok(base64::engine::general_purpose::STANDARD.encode(data).into_bytes())
+    Ok(base64::engine::general_purpose::STANDARD
+        .encode(data)
+        .into_bytes())
 }
 
 /// A fingerprint of a file as 16 hex digits (FNV-1a), which is not a defence against anyone but tells
 /// two different files apart.
 #[wasm_func]
 pub fn fingerprint(data: &[u8]) -> Vec<u8> {
-    let hash = data.iter().fold(0xcbf29ce484222325u64, |hash, byte| (hash ^ u64::from(*byte)).wrapping_mul(0x100000001b3));
+    let hash = data.iter().fold(0xcbf29ce484222325u64, |hash, byte| {
+        (hash ^ u64::from(*byte)).wrapping_mul(0x100000001b3)
+    });
     format!("{hash:016x}").into_bytes()
 }
 
@@ -81,7 +85,11 @@ pub fn decode_frame(video: &[u8], at: u64) -> Result<Frame, String> {
         .edts
         .as_ref()
         .and_then(|edts| edts.elst.as_ref())
-        .and_then(|elst| elst.entries.iter().find(|entry| entry.media_time != u64::MAX))
+        .and_then(|elst| {
+            elst.entries
+                .iter()
+                .find(|entry| entry.media_time != u64::MAX)
+        })
         .map_or(0, |entry| entry.media_time);
     let sets: Vec<Vec<u8>> = {
         let avcc = &track.trak.mdia.minf.stbl.stsd.avc1.as_ref().unwrap().avcc;
@@ -100,7 +108,9 @@ pub fn decode_frame(video: &[u8], at: u64) -> Result<Frame, String> {
         annex.extend_from_slice(set);
     }
     for nal in parse_annex_b(&annex) {
-        decoder.decode_nal_with_meta(&nal, 0).map_err(|error| format!("{error:?}"))?;
+        decoder
+            .decode_nal_with_meta(&nal, 0)
+            .map_err(|error| format!("{error:?}"))?;
     }
 
     let mut last = None;
@@ -114,7 +124,10 @@ pub fn decode_frame(video: &[u8], at: u64) -> Result<Frame, String> {
         let ticks = sample.start_time as i64 + i64::from(sample.rendering_offset) - skip as i64;
         let pts_ms = ticks.max(0) as u64 * 1000 / timescale;
         for nal in parse_avcc(&sample.bytes, length_size) {
-            for (frame, frame_pts) in decoder.decode_nal_with_meta(&nal, pts_ms).map_err(|error| format!("{error:?}"))? {
+            for (frame, frame_pts) in decoder
+                .decode_nal_with_meta(&nal, pts_ms)
+                .map_err(|error| format!("{error:?}"))?
+            {
                 if frame_pts >= at {
                     return Ok(frame);
                 }
@@ -135,10 +148,17 @@ pub fn decode_frame(video: &[u8], at: u64) -> Result<Frame, String> {
 /// limited range, which is what H.264 is without a statement to the contrary.
 fn to_rgb(frame: &Frame) -> Vec<u8> {
     let (width, height) = (frame.width as usize, frame.height as usize);
-    let (kr, kb) = if height > 576 { (0.2126, 0.0722) } else { (0.299, 0.114) };
+    let (kr, kb) = if height > 576 {
+        (0.2126, 0.0722)
+    } else {
+        (0.299, 0.114)
+    };
     let kg = 1.0 - kr - kb;
     let shift = u32::from(frame.bit_depth) - 8;
-    let (cw, ch) = (frame.chroma_width() as usize, frame.chroma_height() as usize);
+    let (cw, ch) = (
+        frame.chroma_width() as usize,
+        frame.chroma_height() as usize,
+    );
     let mut rgb = Vec::with_capacity(width * height * 3);
     for row in 0..height {
         for column in 0..width {
@@ -165,7 +185,9 @@ fn encode_png(frame: &Frame) -> Result<Vec<u8>, String> {
         encoder.set_color(png::ColorType::Rgb);
         encoder.set_depth(png::BitDepth::Eight);
         let mut writer = encoder.write_header().map_err(|error| error.to_string())?;
-        writer.write_image_data(&to_rgb(frame)).map_err(|error| error.to_string())?;
+        writer
+            .write_image_data(&to_rgb(frame))
+            .map_err(|error| error.to_string())?;
     }
     Ok(out)
 }

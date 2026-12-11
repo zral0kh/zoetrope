@@ -24,7 +24,9 @@
 ///
 /// -> dictionary
 #let get-overlay(box) = {
-  let parts = if box.body.has("children") { box.body.children } else { (box.body,) }
+  let parts = if box.body.has("children") { box.body.children } else {
+    (box.body,)
+  }
   parts.first().value
 }
 
@@ -66,24 +68,49 @@
 }
 
 #let kinds = (
-  video: (mp4: "video/mp4", m4v: "video/mp4", webm: "video/webm", ogv: "video/ogg", mov: "video/quicktime"),
-  image: (gif: "image/gif", apng: "image/apng", webp: "image/webp", avif: "image/avif"),
+  video: (
+    mp4: "video/mp4",
+    m4v: "video/mp4",
+    webm: "video/webm",
+    ogv: "video/ogg",
+    mov: "video/quicktime",
+  ),
+  image: (
+    gif: "image/gif",
+    apng: "image/apng",
+    webp: "image/webp",
+    avif: "image/avif",
+  ),
   audio: (
-    mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", ogg: "audio/ogg", oga: "audio/ogg", opus: "audio/ogg",
-    wav: "audio/wav", flac: "audio/flac",
+    mp3: "audio/mpeg",
+    m4a: "audio/mp4",
+    aac: "audio/aac",
+    ogg: "audio/ogg",
+    oga: "audio/ogg",
+    opus: "audio/ogg",
+    wav: "audio/wav",
+    flac: "audio/flac",
   ),
 )
 
 #let tags = (video: "video", audio: "audio", image: "img")
 
-#let track-kinds = ("captions", "subtitles", "descriptions", "chapters", "metadata")
+#let track-kinds = (
+  "captions",
+  "subtitles",
+  "descriptions",
+  "chapters",
+  "metadata",
+)
 
 /// Whether the browser's player is told once per document to leave `autoplay` alone for a reader who asks for less
 /// motion. The script is in the page once, however many videos there are.
 #let motion-script = state("zoetrope-motion-script", false)
 
 /// The extension of an address or a path, in lower case (the part after a query is ignored).
-#let get-extension(src) = lower(src.split("?").first().split("#").first().split(".").last())
+#let get-extension(src) = lower(
+  src.split("?").first().split("#").first().split(".").last(),
+)
 
 /// What kind of media an address is, from its extension.
 ///
@@ -95,11 +122,17 @@
   for (kind, extensions) in kinds {
     if extension in extensions { return kind }
   }
-  panic("zoetrope cannot tell what " + repr(src) + " is; name the kind: `kind: \"video\"`, `\"image\"` or `\"audio\"`.")
+  panic(
+    "zoetrope cannot tell what "
+      + repr(src)
+      + " is; name the kind: `kind: \"video\"`, `\"image\"` or `\"audio\"`.",
+  )
 }
 
 /// The bytes as the address of a file that is in the page.
-#let get-data-address(mime, data) = "data:" + mime + ";base64," + str(wasm.base64(data))
+#let get-data-address(mime, data) = (
+  "data:" + mime + ";base64," + str(wasm.base64(data))
+)
 
 /// The PNG of the frame of a video, or `none` where the plugin cannot read the file (it takes MP4 and MOV
 /// with H.264 and nothing else, and a file it cannot read must not stop the document).
@@ -117,18 +150,30 @@
 /// -> array
 #let get-tracks(captions, embed: false) = {
   let list = if type(captions) == array { captions } else { (captions,) }
-  list.filter(item => item != none).map(item => {
-    let track = if type(item) == str { (src: item) } else { item }
-    let kind = track.at("kind", default: "captions")
-    assert(kind in track-kinds, message: "the kind of a track is one of " + track-kinds.join(", ") + ".")
-    assert(kind != "subtitles" or "lang" in track, message: "subtitles name their language: `lang: \"de\"`.")
-    let source = if embed and "data" in track { get-data-address("text/vtt", bytes(track.data)) } else { track.src }
-    let attrs = (kind: kind, src: source)
-    if "lang" in track { attrs.insert("srclang", track.lang) }
-    if "label" in track { attrs.insert("label", track.label) }
-    if track.at("default", default: false) { attrs.insert("default", "") }
-    attrs
-  })
+  list
+    .filter(item => item != none)
+    .map(item => {
+      let track = if type(item) == str { (src: item) } else { item }
+      let kind = track.at("kind", default: "captions")
+      assert(
+        kind in track-kinds,
+        message: "the kind of a track is one of "
+          + track-kinds.join(", ")
+          + ".",
+      )
+      assert(
+        kind != "subtitles" or "lang" in track,
+        message: "subtitles name their language: `lang: \"de\"`.",
+      )
+      let source = if embed and "data" in track {
+        get-data-address("text/vtt", bytes(track.data))
+      } else { track.src }
+      let attrs = (kind: kind, src: source)
+      if "lang" in track { attrs.insert("srclang", track.lang) }
+      if "label" in track { attrs.insert("label", track.label) }
+      if track.at("default", default: false) { attrs.insert("default", "") }
+      attrs
+    })
 }
 
 /// A still of a video, as an image: the frame that is shown `at` seconds into it, or the last
@@ -142,19 +187,43 @@
 /// -> content
 #let still(data, at: 0, ..args) = {
   let png = get-still(data, at)
-  assert(png != none, message: "zoetrope can take a still only from an MP4 or MOV with H.264; give a poster for this file.")
+  assert(
+    png != none,
+    message: "zoetrope can take a still only from an MP4 or MOV with H.264; give a poster for this file.",
+  )
   image(png, ..args)
 }
 
 /// A bar with a play button, for a sound.
-#let blank-sound(width, height) = box(width: width, height: height, fill: luma(24), radius: height / 2, {
-  align(left + horizon, pad(left: height * 0.4, polygon(fill: white.transparentize(30%), (0pt, 0pt), (0pt, height * 0.4), (height * 0.35, height * 0.2))))
-})
+#let blank-sound(width, height) = box(
+  width: width,
+  height: height,
+  fill: luma(24),
+  radius: height / 2,
+  {
+    align(left + horizon, pad(left: height * 0.4, polygon(
+      fill: white.transparentize(30%),
+      (0pt, 0pt),
+      (0pt, height * 0.4),
+      (height * 0.35, height * 0.2),
+    )))
+  },
+)
 
 /// The picture of a play button on a dark rectangle, which stands in where nothing else is known.
-#let blank-poster(width, height) = box(width: width, height: height, fill: luma(24), {
-  align(center + horizon, polygon(fill: white.transparentize(30%), (0pt, 0pt), (0pt, 2.4em), (2.1em, 1.2em)))
-})
+#let blank-poster(width, height) = box(
+  width: width,
+  height: height,
+  fill: luma(24),
+  {
+    align(center + horizon, polygon(
+      fill: white.transparentize(30%),
+      (0pt, 0pt),
+      (0pt, 2.4em),
+      (2.1em, 1.2em),
+    ))
+  },
+)
 
 /// A video, an animated image or a sound.
 ///
@@ -237,26 +306,54 @@
   alt: none,
   ..html-attrs,
 ) = {
-  assert(html-attrs.pos().len() == 0, message: "give the options of a video by name.")
+  assert(
+    html-attrs.pos().len() == 0,
+    message: "give the options of a video by name.",
+  )
   let sources = if type(src) == array { src } else { (src,) }
   assert(sources.len() > 0, message: "a video needs a file or an address.")
   let main = sources.first()
   let kind = if kind == auto { get-kind(main) } else { kind }
   let tracks = get-tracks(captions, embed: embed)
   assert(kind in kinds, message: "kind is \"video\", \"image\" or \"audio\".")
-  assert(kind != "image" or (sources.len() == 1 and tracks.len() == 0), message: "an image has one file and no captions.")
-  assert(fit in (auto, "contain", "cover"), message: "fit is \"contain\" or \"cover\".")
-  assert(width == auto or type(width) in (length, ratio), message: "width is a length, a ratio or auto.")
-  assert(height == auto or type(height) == length, message: "height is a length or auto.")
-  assert(preload in (auto, "none", "metadata", "auto"), message: "preload is \"none\", \"metadata\" or \"auto\".")
+  assert(
+    kind != "image" or (sources.len() == 1 and tracks.len() == 0),
+    message: "an image has one file and no captions.",
+  )
+  assert(
+    fit in (auto, "contain", "cover"),
+    message: "fit is \"contain\" or \"cover\".",
+  )
+  assert(
+    width == auto or type(width) in (length, ratio),
+    message: "width is a length, a ratio or auto.",
+  )
+  assert(
+    height == auto or type(height) == length,
+    message: "height is a length or auto.",
+  )
+  assert(
+    preload in (auto, "none", "metadata", "auto"),
+    message: "preload is \"none\", \"metadata\" or \"auto\".",
+  )
   assert(not embed or data != none, message: "embed needs the file as `data`.")
-  let mime = kinds.at(kind).at(get-extension(main), default: "application/octet-stream")
+  let mime = kinds
+    .at(kind)
+    .at(get-extension(main), default: "application/octet-stream")
   // What is made of the file belongs to the page that shows it, so nothing is made for a PDF.
-  let readable = data != none and kind == "video" and get-extension(main) in ("mp4", "m4v", "mov")
+  let readable = (
+    data != none
+      and kind == "video"
+      and get-extension(main) in ("mp4", "m4v", "mov")
+  )
   let still-of(args) = {
     if poster != auto { return poster }
     // Typst draws the first frame of these itself.
-    if kind == "image" and data != none and get-extension(main) in ("gif", "apng", "webp") { return image(data, ..args) }
+    if (
+      kind == "image"
+        and data != none
+        and get-extension(main) in ("gif", "apng", "webp")
+    ) { return image(data, ..args) }
     let png = if readable { get-still(data, at) }
     if png != none { image(png, ..args) }
   }
@@ -266,26 +363,45 @@
     loop: loop and kind != "image",
     muted: muted and kind != "image",
     autoplay: autoplay and kind != "image",
-    playsinline: kind == "video" and if playsinline == auto { autoplay } else { playsinline },
+    playsinline: kind == "video"
+      and if playsinline == auto { autoplay } else { playsinline },
   )
   // What the caller adds by name; the class and the style are the page's to combine with what is made here.
-  let passed = html-attrs.named().pairs().filter(((_, value)) => value not in (false, none)).map(((name, value)) => (name, if value == true { "" } else { str(value) })).to-dict()
+  let passed = html-attrs
+    .named()
+    .pairs()
+    .filter(((_, value)) => value not in (false, none))
+    .map(((name, value)) => (name, if value == true { "" } else { str(value) }))
+    .to-dict()
   let user-class = passed.remove("class", default: none)
   let user-style = passed.remove("style", default: none)
   let attributes(source) = {
     let attrs = (:)
     if source != none { attrs.insert("src", source) }
-    attrs += flags.pairs().filter(((_, on)) => on).map(((name, _)) => (name, "")).to-dict()
-    if alt != none { attrs.insert(if kind == "image" { "alt" } else { "aria-label" }, alt) }
+    attrs += flags
+      .pairs()
+      .filter(((_, on)) => on)
+      .map(((name, _)) => (name, ""))
+      .to-dict()
+    if alt != none {
+      attrs.insert(if kind == "image" { "alt" } else { "aria-label" }, alt)
+    }
     if kind == "image" and alt == none { attrs.insert("alt", "") }
-    if kind == "video" and poster-src != none { attrs.insert("poster", poster-src) }
+    if kind == "video" and poster-src != none {
+      attrs.insert("poster", poster-src)
+    }
     if kind != "image" and preload != auto { attrs.insert("preload", preload) }
     attrs + passed
   }
 
   context if target() == "html" {
-    let attrs = attributes(if sources.len() > 1 { none } else if embed { get-data-address(mime, data) } else { main })
-    attrs.insert("class", ("zoetrope", user-class).filter(name => name != none).join(" "))
+    let attrs = attributes(if sources.len() > 1 { none } else if embed {
+      get-data-address(mime, data)
+    } else { main })
+    attrs.insert(
+      "class",
+      ("zoetrope", user-class).filter(name => name != none).join(" "),
+    )
     let rules = ()
     if width != auto { rules += ("width:" + repr(width), "max-width:100%") }
     if height != auto { rules.push("height:" + repr(height)) }
@@ -296,16 +412,27 @@
     // The browser draws the first frame by itself; a still is worth a picture in the page only for another second.
     if poster == auto and readable and poster-src == none and at > 0 {
       let png = get-still(data, at)
-      if png != none { attrs.insert("poster", "data:image/png;base64," + str(wasm.base64(png))) }
+      if png != none {
+        attrs.insert("poster", "data:image/png;base64," + str(wasm.base64(png)))
+      }
     }
     let alternatives = if sources.len() > 1 {
-      sources.enumerate().map(((index, source)) => {
-        let type = kinds.at(kind).at(get-extension(source), default: none)
-        let address = if index == 0 and embed { get-data-address(mime, data) } else { source }
-        html.elem("source", attrs: (src: address) + if type != none { (type: type) })
-      })
+      sources
+        .enumerate()
+        .map(((index, source)) => {
+          let type = kinds.at(kind).at(get-extension(source), default: none)
+          let address = if index == 0 and embed {
+            get-data-address(mime, data)
+          } else { source }
+          html.elem(
+            "source",
+            attrs: (src: address) + if type != none { (type: type) },
+          )
+        })
     } else { () }
-    let body = (alternatives + tracks.map(track => html.elem("track", attrs: track))).join()
+    let body = (
+      alternatives + tracks.map(track => html.elem("track", attrs: track))
+    ).join()
     // A video that starts by itself does not where the reader asks for less motion: the script takes `autoplay` off every
     // video that says that it gives way (`data-zoetrope-motion`) and pauses it.
     let gives-way = autoplay and respect-motion and kind != "image"
@@ -313,34 +440,67 @@
     html.elem(tags.at(kind), attrs: attrs, body)
     if gives-way {
       context if not motion-script.get() {
-        html.elem("script", "document.addEventListener('DOMContentLoaded', function () { if (matchMedia('(prefers-reduced-motion: reduce)').matches) { for (var m of document.querySelectorAll('[data-zoetrope-motion]')) { m.removeAttribute('autoplay'); m.pause(); } } });")
+        html.elem(
+          "script",
+          "document.addEventListener('DOMContentLoaded', function () { if (matchMedia('(prefers-reduced-motion: reduce)').matches) { for (var m of document.querySelectorAll('[data-zoetrope-motion]')) { m.removeAttribute('autoplay'); m.pause(); } } });",
+        )
         motion-script.update(true)
       }
     }
   } else {
     let place(size) = {
-      let w = if width == auto { size.width } else if type(width) == ratio { size.width * width } else { width }
-      let h = if height != auto { height } else if kind == "audio" { 2.4em } else { w / if aspect == auto { 16 / 9 } else { aspect } }
-      let picture = still-of((width: w, height: h, fit: if fit == auto { "contain" } else { fit }))
+      let w = if width == auto { size.width } else if type(width) == ratio {
+        size.width * width
+      } else { width }
+      let h = if height != auto { height } else if kind == "audio" {
+        2.4em
+      } else { w / if aspect == auto { 16 / 9 } else { aspect } }
+      let picture = still-of((
+        width: w,
+        height: h,
+        fit: if fit == auto { "contain" } else { fit },
+      ))
       // For a viewer that shows pages as pictures: the element that belongs here, and the file if
       // it is in the page (once for the viewer, whatever the number of pages that show it).
-      let key = main + "#" + if embed { str(wasm.fingerprint(data)) } else { "" }
+      let key = (
+        main + "#" + if embed { str(wasm.fingerprint(data)) } else { "" }
+      )
       let overlay = (
         tag: tags.at(kind),
-        attrs: attributes(if embed { "asset:" + key } else { main }) + (style: "width:100%;height:100%;object-fit:" + if fit == auto { "contain" } else { fit } + ";display:block"),
+        attrs: attributes(if embed { "asset:" + key } else { main })
+          + (
+            style: "width:100%;height:100%;object-fit:"
+              + if fit == auto { "contain" } else { fit }
+              + ";display:block",
+          ),
         // The viewer starts what plays by itself only where it may, unless this says otherwise.
         "respect-motion": respect-motion,
       )
       // A viewer that draws pages may leave the captions out, so what it is given is the name of the file, not its text.
       let named = get-tracks(captions)
-      if named.len() > 0 { overlay.insert("children", named.map(track => (tag: "track", attrs: track))) }
-      if embed { overlay.insert("asset", (key: key, mime: mime, base64: str(wasm.base64(data)))) }
+      if named.len() > 0 {
+        overlay.insert("children", named.map(track => (
+          tag: "track",
+          attrs: track,
+        )))
+      }
+      if embed {
+        overlay.insert("asset", (
+          key: key,
+          mime: mime,
+          base64: str(wasm.base64(data)),
+        ))
+      }
       [#box(width: w, height: h, clip: true, {
-        metadata(overlay)
-        if picture != none { picture } else if kind == "audio" { blank-sound(w, h) } else { blank-poster(w, h) }
-      })#overlay-label]
+          metadata(overlay)
+          if picture != none { picture } else if kind == "audio" {
+            blank-sound(w, h)
+          } else { blank-poster(w, h) }
+        })#overlay-label]
     }
-    if width == auto or type(width) == ratio { layout(size => place(size)) } else { place((width: width)) }
+    if width == auto or type(width) == ratio {
+      layout(size => place(size))
+    } else { place((width: width)) }
   }
 }
 
